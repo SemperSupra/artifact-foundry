@@ -1,0 +1,57 @@
+name: Synthetic scene interpretation checks
+on:
+  push:
+    branches: [rdte/synthetic-scene-profile-20261219]
+    paths: [.github/workflows/synthetic-scene-profile.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check synthetic scene interpretation
+        run: |
+          python3 - <<'PY'
+          import copy
+          import unittest
+
+          def validate(scene):
+              if scene.get("scene") != 0:
+                  raise ValueError("default scene")
+              if scene["scenes"][0]["nodes"] != [0]:
+                  raise ValueError("root membership")
+              root, part = scene["nodes"]
+              if root != {"children": [1]}:
+                  raise ValueError("root transform")
+              if part != {"mesh": 0}:
+                  raise ValueError("part transform")
+              draws = scene["meshes"][0]["primitives"]
+              if draws != [{"mode": 4, "attributes": {"POSITION": 0}}]:
+                  raise ValueError("draw interpretation")
+
+          class SceneTests(unittest.TestCase):
+              def setUp(self):
+                  self.scene = {"scene": 0, "scenes": [{"nodes": [0]}],
+                                "nodes": [{"children": [1]}, {"mesh": 0}],
+                                "meshes": [{"primitives": [{"mode": 4, "attributes": {"POSITION": 0}}]}]}
+              def test_clean(self):
+                  validate(self.scene)
+              def test_mutations(self):
+                  cases = [
+                      ("default scene", lambda s: s.update(scene=1)),
+                      ("root membership", lambda s: s["scenes"][0].update(nodes=[0, 1])),
+                      ("root transform", lambda s: s["nodes"][0].update(scale=[1, 0, 1])),
+                      ("part transform", lambda s: s["nodes"][1].update(translation=[1, 0, 0])),
+                      ("draw interpretation", lambda s: s["meshes"][0]["primitives"][0].update(mode=0)),
+                      ("draw interpretation", lambda s: s["meshes"][0]["primitives"].append({"mode": 4})),
+                  ]
+                  for reason, mutate in cases:
+                      with self.subTest(reason=reason):
+                          candidate = copy.deepcopy(self.scene)
+                          mutate(candidate)
+                          with self.assertRaisesRegex(ValueError, reason):
+                              validate(candidate)
+
+          unittest.main()
+          PY
