@@ -1,0 +1,30 @@
+name: Synthetic critic controls
+on:
+  push:
+    branches: [rdte/synthetic-critic-controls-20261226]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replay original synthetic controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          for p in critic_probe audio_probe; do
+            python3 "rdte/synthetic-critic/$p.py" > "$p.normal.json"
+            python3 -O "rdte/synthetic-critic/$p.py" > "$p.optimized.json"
+            cmp "$p.normal.json" "$p.optimized.json"
+            sha256sum "rdte/synthetic-critic/$p.py" "$p.normal.json" "$p.optimized.json"
+            cat "$p.normal.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-critic-receipts
+          path: '*.json'
+          retention-days: 7
