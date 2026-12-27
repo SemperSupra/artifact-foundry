@@ -1,0 +1,35 @@
+name: Linux Go toolchain witness
+on:
+  push:
+    branches: [rdte/go-toolchain-20261227]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch and verify official portable Go distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p result
+          version=go1.25.5
+          file="$version.linux-amd64.tar.gz"
+          curl -fsSL --retry 2 'https://go.dev/dl/?mode=json&include=all' -o versions.json
+          sha=$(jq -er --arg v "$version" --arg f "$file" '.[] | select(.version==$v) | .files[] | select(.filename==$f) | .sha256' versions.json)
+          curl -fsSL --retry 2 "https://go.dev/dl/$file" -o "result/$file"
+          printf '%s  %s\n' "$sha" "$file" > result/SHA256SUMS
+          (cd result && sha256sum -c SHA256SUMS)
+          tar -xzf "result/$file"
+          ./go/bin/go version | tee result/go-version.txt
+          printf 'package main\nimport "fmt"\nfunc main(){fmt.Println("portable-toolchain-smoke-ok")}\n' > smoke.go
+          GOTOOLCHAIN=local ./go/bin/go build -trimpath -o smoke smoke.go
+          ./smoke | tee result/smoke.txt
+          cat result/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-linux-amd64-go
+          path: result/
+          compression-level: 0
+          retention-days: 7
