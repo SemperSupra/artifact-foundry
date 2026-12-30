@@ -1,0 +1,41 @@
+name: Synthetic graphics pinned-falsifier probes
+on:
+  push:
+    branches: ['work/gfx-synthetic-r1-20261230']
+permissions:
+  contents: read
+jobs:
+  probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [resample, palette, relight]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==11.3.0
+      - run: python gfx-r0/trial.py ${{ matrix.cell }} output
+      - shell: bash
+        run: |
+          set -euo pipefail
+          python gfx-r0/verify_r1.py output | tee output/verification-r1.jsonl
+          python -O gfx-r0/verify_r1.py output | tee output/verification-r1-opt.jsonl
+          python gfx-r0/mutate.py output mutant
+          python gfx-r0/verify.py mutant | tee output/r0-false-accept.jsonl
+          if python gfx-r0/verify_r1.py mutant > output/r1-refusal.log 2>&1; then
+            echo "False accept in R1"; exit 1
+          fi
+          cat output/r1-refusal.log
+          grep -E "trusted fixture mismatch|directional light equation mismatch" output/r1-refusal.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gfx-r1-${{ matrix.cell }}
+          path: |
+            output/
+            mutant/
+          retention-days: 7
