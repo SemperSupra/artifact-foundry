@@ -1,0 +1,49 @@
+name: Synthetic atlas and mesh probes
+on:
+  push:
+    branches: ['work/gfx-synthetic-r2-20261230']
+permissions:
+  contents: read
+jobs:
+  probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [atlas, mesh]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: matrix.cell == 'atlas'
+        run: |
+          python -m pip install Pillow==11.3.0
+          python gfx-r2/atlas.py output
+      - if: matrix.cell == 'mesh'
+        run: |
+          if ! command -v blender; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender; fi
+          blender --version | head -3
+          blender -b -t 2 -P gfx-r2/mesh.py -- output
+      - shell: bash
+        run: |
+          set -euo pipefail
+          python gfx-r2/check.py ${{ matrix.cell }} output | tee verification.json
+          python -O gfx-r2/check.py ${{ matrix.cell }} output
+          cp -r output mutant
+          if [ "${{ matrix.cell }}" = mesh ]; then
+            sed -i '$d' mutant/after.obj
+          else
+            python -c "from PIL import Image; p='mutant/after.png'; a=Image.open(p); a.putpixel((3,3),(255,0,255)); a.save(p)"
+          fi
+          if python gfx-r2/check.py ${{ matrix.cell }} mutant; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gfx-r2-${{ matrix.cell }}
+          path: |
+            output/
+            verification.json
+            mutant/
+          retention-days: 7
