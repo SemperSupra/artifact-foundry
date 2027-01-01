@@ -1,0 +1,45 @@
+name: Synthetic GFX R3 native cadence
+on:
+  push:
+    branches: [rdte/gfx09-cadence-r3-20270101]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-cadence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact official native executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl --fail --location --retry 2 --max-time 180 --output "$RUNNER_TEMP/godot/release.zip" 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip'
+          unzip -q "$RUNNER_TEMP/godot/release.zip" -d "$RUNNER_TEMP/godot"
+          exe="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
+          echo "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a  $exe" | sha256sum --check
+          chmod +x "$exe"
+          version="$("$exe" --version)"
+          test "$version" = '4.8.stable.official.6b1d9928d'
+          printf 'GODOT=%s\n' "$exe" >> "$GITHUB_ENV"
+          { printf 'commit=%s\nrun=%s\nattempt=%s\nrunner=%s\nimage=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_OS/$RUNNER_ARCH" "${ImageVersion:-unknown}"; uname -a; python3 --version; sha256sum "$RUNNER_TEMP/godot/release.zip" "$exe"; printf '%s\n' "$version"; } | tee gfx-r3/environment.txt
+      - name: Run bounded synthetic witness
+        working-directory: gfx-r3
+        shell: bash
+        run: bash run.sh
+      - name: Retain evidence even on refusal
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gfx-r3-native-cadence
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            gfx-r3/*.log
+            gfx-r3/receipt*.json
+            gfx-r3/environment.txt
+            gfx-r3/fixture-hashes.txt

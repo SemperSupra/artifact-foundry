@@ -1,0 +1,99 @@
+{
+  "flat": {
+    "file": "flat.rgba",
+    "loop": true,
+    "ms": [
+      55,
+      55,
+      55,
+      55,
+      55,
+      55,
+      55,
+      55
+    ]
+  },
+  "missing": {
+    "file": "missing.rgba",
+    "loop": true,
+    "ms": [
+      80,
+      40,
+      40,
+      120,
+      40,
+      40,
+      40
+    ]
+  },
+  "shift": {
+    "file": "shift.rgba",
+    "loop": true,
+    "ms": [
+      80,
+      40,
+      40,
+      40,
+      120,
+      40,
+      40,
+      40
+    ]
+  },
+  "short_long": {
+    "file": "valid.rgba",
+    "loop": true,
+    "ms": [
+      5,
+      115,
+      40,
+      40,
+      120,
+      40,
+      40,
+      40
+    ]
+  },
+  "swap": {
+    "file": "swap.rgba",
+    "loop": true,
+    "ms": [
+      80,
+      40,
+      40,
+      40,
+      120,
+      40,
+      40,
+      40
+    ]
+  },
+  "valid": {
+    "file": "valid.rgba",
+    "loop": true,
+    "ms": [
+      80,
+      40,
+      40,
+      40,
+      120,
+      40,
+      40,
+      40
+    ]
+  },
+  "wrong_loop": {
+    "file": "wrong_loop.rgba",
+    "loop": false,
+    "ms": [
+      80,
+      40,
+      40,
+      40,
+      120,
+      40,
+      40,
+      40
+    ]
+  }
+}
