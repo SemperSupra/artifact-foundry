@@ -1,0 +1,45 @@
+name: Generic unaltered offline browser toolchain
+on:
+  push:
+    branches: [rdte/offline-browser-toolchain-20270101]
+permissions:
+  contents: read
+jobs:
+  public-toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch current upstream unaltered releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir kit
+          cd kit
+          ver=162.0.2
+          curl -fsSL --retry 2 --max-time 60 https://product-details.mozilla.org/1.0/firefox_versions.json -o firefox_versions.json
+          python3 -c 'import json; assert json.load(open("firefox_versions.json"))["LATEST_FIREFOX_VERSION"] == "162.0.2"'
+          upstream="https://archive.mozilla.org/pub/firefox/releases/$ver"
+          name="firefox-$ver.tar.xz"
+          curl -fsSL --retry 2 --max-time 180 "$upstream/linux-x86_64/en-US/$name" -o "$name"
+          curl -fsSL --retry 2 --max-time 60 "$upstream/SHA512SUMS" -o SHA512SUMS-upstream
+          grep -E "  linux-x86_64/en-US/firefox-162\\.0\\.2\\.tar\\.xz$" SHA512SUMS-upstream | sed 's@linux-x86_64/en-US/@@' > SHA512SUMS
+          test "$(wc -l < SHA512SUMS)" = 1
+          sha512sum -c SHA512SUMS
+          driver=geckodriver-v0.37.1-linux64.tar.gz
+          curl -fsSL --retry 2 --max-time 120 "https://github.com/mozilla/geckodriver/releases/download/v0.37.1/$driver" -o "$driver"
+          printf '%s  %s\n' e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e "$driver" | sha256sum -c
+          sha256sum "$name" "$driver" > SHA256SUMS
+          cat SHA256SUMS
+          printf '%s\n' "Free unaltered upstream current distribution; no charge, no installer modifications, no data collection." "Mozilla distribution policy https://www.mozilla.org/en-US/foundation/trademarks/distribution-policy/" "MPL 2.0 and third-party notices: https://www.mozilla.org/en-US/foundation/licensing/" "Firefox exact corresponding source: $upstream/source/firefox-$ver.source.tar.xz" "Geckodriver exact release and source: https://github.com/mozilla/geckodriver/releases/tag/v0.37.1 ; https://github.com/mozilla/geckodriver/archive/refs/tags/v0.37.1.tar.gz" "Original archives retained unmodified; no private data, browser profile or project source included." > NOTICE.txt
+          mkdir -p "$RUNNER_TEMP/tool-smoke"
+          tar -xf "$name" -C "$RUNNER_TEMP/tool-smoke"
+          tar -xzf "$driver" -C "$RUNNER_TEMP/tool-smoke"
+          "$RUNNER_TEMP/tool-smoke/firefox/firefox" --version
+          "$RUNNER_TEMP/tool-smoke/geckodriver" --version
+      - name: Transfer the unchanged public toolchain archives only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-public-offline-browser-toolchain
+          retention-days: 1
+          if-no-files-found: error
+          path: kit/*
